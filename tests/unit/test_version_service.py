@@ -31,6 +31,18 @@ def test_integer_to_decimal_is_type_widened():
     assert classify_schema_change(before, after) is ChangeType.type_widened
 
 
+def test_integer_to_decimal_remains_widened_when_confidence_changes():
+    before = [
+        {**col("id", "student_id", is_id=True), "confidence": 0.93},
+        {**col("marks", "marks", "integer"), "confidence": 0.9},
+    ]
+    after = [
+        {**col("id", "student_id", is_id=True), "confidence": 0.95},
+        {**col("marks", "marks", "decimal"), "confidence": 0.93},
+    ]
+    assert classify_schema_change(before, after) is ChangeType.type_widened
+
+
 def test_column_rename_requires_same_other_fields_and_type():
     before = [col("id", "student_id", is_id=True), col("Full Name", "student_name")]
     renamed = [col("id", "student_id", is_id=True), col("Name", "student_name")]
