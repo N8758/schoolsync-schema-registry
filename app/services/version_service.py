@@ -46,14 +46,14 @@ def classify_schema_change(
         widened = False
         valid = True
         for name in previous_names:
-            old_column = previous[name]
-            new_column = current[name]
-            if old_column == new_column:
-                continue
-            changed_old = dict(old_column)
-            changed_new = dict(new_column)
+            changed_old = dict(previous[name])
+            changed_new = dict(current[name])
             old_type = changed_old.pop("type", None)
             new_type = changed_new.pop("type", None)
+            changed_old.pop("confidence", None)
+            changed_new.pop("confidence", None)
+            if old_type == new_type and changed_old == changed_new:
+                continue
             if old_type == "integer" and new_type == "decimal" and changed_old == changed_new:
                 widened = True
             else:
