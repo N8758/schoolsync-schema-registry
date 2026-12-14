@@ -72,8 +72,8 @@ Docker is not required.
 ### Step 1: Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-cd schoolsync-assignment
+git clone https://github.com/N8758/schoolsync-schema-registry.git
+cd schoolsync-schema-registry
 ```
 
 ### Step 2: Create a virtual environment and install dependencies
@@ -82,18 +82,49 @@ cd schoolsync-assignment
 make setup
 ```
 
+On Windows without GNU Make:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r tests/public/requirements.txt
+```
+
 ### Step 3: Configure environment variables
 
 Copy `.env.example` to `.env` and configure the database connection values.
 
+Create a PostgreSQL role and the two databases if they do not already exist:
+
+```bash
+psql -U postgres -d postgres -c "CREATE ROLE schoolsync LOGIN PASSWORD 'replace-with-a-strong-password';"
+psql -U postgres -d postgres -c "CREATE DATABASE schoolsync OWNER schoolsync;"
+psql -U postgres -d postgres -c "CREATE DATABASE schoolsync_test OWNER schoolsync;"
+```
+
 Example:
 
 ```env
-DATABASE_URL=postgresql+psycopg://schoolsync:your_password@localhost:5432/schoolsync
-TEST_DATABASE_URL=postgresql+psycopg://schoolsync:your_password@localhost:5432/schoolsync_test
+DATABASE_URL=postgresql://schoolsync:replace-with-a-strong-password@localhost:5432/schoolsync
+TEST_DATABASE_URL=postgresql://schoolsync:replace-with-a-strong-password@localhost:5432/schoolsync_test
 ```
 
-Use your own PostgreSQL credentials. Never commit `.env` or actual credentials.
+The `postgresql://` URL format works with both SQLAlchemy and the seed loader. Settings load `.env`; the seed loader and public test client read `DATABASE_URL` from the process environment. In Bash, export the values before running those commands:
+
+```bash
+set -a
+. ./.env
+set +a
+```
+
+In PowerShell, set them from `.env` without printing the values:
+
+```powershell
+$env:DATABASE_URL = ((Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=' } | Select-Object -First 1) -split '=', 2)[1]
+$env:TEST_DATABASE_URL = ((Get-Content .env | Where-Object { $_ -match '^TEST_DATABASE_URL=' } | Select-Object -First 1) -split '=', 2)[1]
+$env:BASE_URL = 'http://127.0.0.1:8000'
+```
+
+Use your own PostgreSQL credentials, URL-encoding reserved characters in passwords. Never commit `.env` or actual credentials. The application and test URLs must target separate databases; integration tests require the latter database to be named `schoolsync_test`.
 
 ### Step 4: Apply database migrations
 
@@ -107,7 +138,7 @@ make migrate
 make seed
 ```
 
-Run the seed loader against a fresh database. Do not repeatedly load the starter dataset into an already-populated database unless the loader explicitly supports it.
+The supplied loader replaces only matching tenant, dataset, and source-file rows before reloading them. Re-running it does not duplicate those files or delete unrelated raw records. Use the assignment database for seeding and do not point the loader at important user data.
 
 ### Step 6: Start the API
 
@@ -154,6 +185,8 @@ Run the complete test suite:
 ```bash
 make test
 ```
+
+The integration suite uses `schoolsync_test`. Public tests call the running service and write temporary `zz_` datasets into the database selected by `DATABASE_URL`; use a disposable, seeded assignment database for that suite, never a database containing important user data.
 
 The test suite includes:
 
